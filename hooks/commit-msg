@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# $1 = berkas sementara tempat Git menaruh pesan commit
+pesan=$(head -n 1 "$1")
+
+# Pesan merge dan revert dari Git tidak perlu dicek
+if [[ "$pesan" == Merge* || "$pesan" == Revert* ]]; then
+  exit 0
+fi
+
+# Pesan harus diawali salah satu tipe, lalu titik dua dan spasi
+if [[ ! "$pesan" =~ ^(feat|fix|docs|chore|refactor|test)(\([a-z0-9_-]+\))?:\ .+ ]]; then
+  echo "DITOLAK: awali pesan dengan tipe, contoh 'fix: perbaiki typo'" >&2
+  echo "Tipe yang boleh: feat fix docs chore refactor test" >&2
+  exit 1
+fi

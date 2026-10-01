@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Gerbang mutu: dijalankan Git sebelum commit
+tolak() {
+  echo "COMMIT DIBATALKAN: $1" >&2
+  exit 1
+}
+
+# Bagian 1: cari pola kredensial pada baris baru di-stage
+POLA_RAHASIA=(
+  'ghp_[A-Za-z0-9]+'
+  'AKIA[0-9A-Z]{16}'
+  'BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY'
+  '(PASSWORD|SECRET|TOKEN)[A-Z0-9_]*[[:space:]]*='
+)
+
+baris_baru=$(git diff --cached -U0 --no-color -- . ':(exclude)hooks/*' | grep '^+' | grep -v '^+++' || true)
+
+for pola in "${POLA_RAHASIA[@]}"; do
+  if grep -Eiq -- "$pola" <<< "$baris_baru"; then
+    tolak "mirip kredensial (pola: $pola). Keluarkan dari staging."
+  fi
+done
+
+# Bagian 2: periksa setiap skrip .sh yang di-stage dengan shellcheck
+daftar_sh=$(git diff --cached --name-only --diff-filter=ACM | grep '\.sh$' || true)
+
+if [ -n "$daftar_sh" ]; then
+  command -v shellcheck >/dev/null || tolak "shellcheck belum terpasang"
+  while IFS= read -r berkas; do
+    git show ":$berkas" | shellcheck -s bash - >&2 || tolak "shellcheck menemukan masalah di $berkas"
+  done <<< "$daftar_sh"
+fi
+
+exit 0
