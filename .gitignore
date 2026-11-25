@@ -6,3 +6,4 @@ __pycache__/
 app.log
 ringkasan-log.txt
 healthwatch.log
+.env
