@@ -1,0 +1,40 @@
+# Workflow CI Sentra: lint & test dulu, build & smoke hanya jika tahap pertama lulus.
+# Logika pipeline tidak ditulis ulang di sini, cukup memanggil ci.sh yang sama dengan di server.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+# token pipeline hanya boleh membaca repo (least privilege)
+permissions:
+  contents: read
+
+jobs:
+  lint-test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout kode
+        uses: actions/checkout@v7
+
+      - name: Siapkan Python 3.11
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+
+      - name: Lint dan unit test
+        run: ./ci.sh lint test
+
+  build-smoke:
+    needs: lint-test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout kode
+        uses: actions/checkout@v7
+
+      - name: Build image dan smoke test
+        run: ./ci.sh build smoke
