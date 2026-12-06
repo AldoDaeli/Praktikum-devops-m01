@@ -46,6 +46,15 @@ jobs:
       - name: Lint dan unit test
         run: ./ci.sh lint test
 
+      # laporan tetap diunggah walaupun test gagal, justru saat gagal paling dibutuhkan
+      - name: Simpan laporan test
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: laporan-test-py${{ matrix.python-version }}
+          path: laporan-test.xml
+          retention-days: 7
+
   image:
     needs: lint-test
     runs-on: ubuntu-24.04
@@ -88,3 +97,50 @@ jobs:
             docker tag "$LOKAL" "$t"
             docker push "$t"
           done
+
+  ringkasan:
+    needs: [lint-test, image]
+    # tetap jalan walaupun lint-test atau image gagal
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Unduh laporan test
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          pattern: laporan-test-*
+          path: laporan
+
+      - name: Tulis ringkasan pada halaman run
+        env:
+          HASIL_TEST: ${{ needs.lint-test.result }}
+          HASIL_IMAGE: ${{ needs.image.result }}
+        run: |
+          {
+            echo "## Ringkasan Pipeline"
+            echo ""
+            echo "Event: $GITHUB_EVENT_NAME | Ref: $GITHUB_REF_NAME"
+            echo ""
+            echo "| Job | Hasil |"
+            echo "|---|---|"
+            echo "| lint-test | $HASIL_TEST |"
+            echo "| image | $HASIL_IMAGE |"
+            echo ""
+            python3 - laporan <<'PY'
+          import glob, sys, xml.etree.ElementTree as ET
+          berkas = sorted(glob.glob(sys.argv[1] + "/*/*.xml"))
+          if not berkas:
+              print("_Tidak ada laporan test._")
+          else:
+              print("| Laporan | Test | Gagal | Error | Dilewati |")
+              print("|---|---:|---:|---:|---:|")
+              for f in berkas:
+                  root = ET.parse(f).getroot()
+                  s = root.find("testsuite")
+                  s = root if s is None else s
+                  print(f"| {f.split('/')[-2]} | {s.get('tests')} | "
+                        f"{s.get('failures')} | {s.get('errors')} | "
+                        f"{s.get('skipped')} |")
+          PY
+          } >> "$GITHUB_STEP_SUMMARY"
