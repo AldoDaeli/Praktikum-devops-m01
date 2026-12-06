@@ -46,13 +46,45 @@ jobs:
       - name: Lint dan unit test
         run: ./ci.sh lint test
 
-  build-smoke:
+  image:
     needs: lint-test
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - name: Checkout kode
         uses: actions/checkout@v7
 
+      # build + smoke selalu jalan, termasuk pada pull request
       - name: Build image dan smoke test
         run: ./ci.sh build smoke
+
+      # langkah publikasi hanya untuk event push (merge ke main / tag versi)
+      - name: Tentukan tag image
+        id: meta
+        if: github.event_name == 'push'
+        uses: docker/metadata-action@v6
+        with:
+          images: docker.io/${{ vars.DOCKERHUB_USERNAME }}/sentra
+          tags: |
+            type=sha,format=short,prefix=sha-
+            type=ref,event=branch
+            type=semver,pattern={{version}}
+
+      - name: Login ke Docker Hub
+        if: github.event_name == 'push'
+        uses: docker/login-action@v4
+        with:
+          username: ${{ vars.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      # image yang di-push adalah image lokal yang SAMA dengan yang lolos smoke test
+      - name: Push image yang lolos smoke test
+        if: github.event_name == 'push'
+        env:
+          TAGS: ${{ steps.meta.outputs.tags }}
+        run: |
+          LOKAL="sentra:$(git rev-parse --short HEAD)"
+          for t in $TAGS; do
+            docker tag "$LOKAL" "$t"
+            docker push "$t"
+          done
