@@ -25,14 +25,23 @@ jobs:
   lint-test:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    strategy:
+      # satu versi gagal tidak membatalkan versi lainnya
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12"]
     steps:
       - name: Checkout kode
         uses: actions/checkout@v7
 
-      - name: Siapkan Python 3.11
+      - name: Siapkan Python ${{ matrix.python-version }}
         uses: actions/setup-python@v7
         with:
-          python-version: "3.11"
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-dev.txt
 
       - name: Lint dan unit test
         run: ./ci.sh lint test
