@@ -5,12 +5,21 @@ name: CI
 on:
   push:
     branches: [main]
+    tags: ["v*"]
+    paths-ignore: ["**.md", "docs/**"]
   pull_request:
     branches: [main]
+    paths-ignore: ["**.md", "docs/**"]
+  workflow_dispatch:
 
 # token pipeline hanya boleh membaca repo (least privilege)
 permissions:
   contents: read
+
+# push baru pada ref yang sama membatalkan run lama yang masih berjalan
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   lint-test:
