@@ -18,3 +18,4 @@ Artefak praktikum mata kuliah DevOps, Politeknik Negeri Batam.
 | healthwatch.sh | Pemantauan endpoint /health dengan deteksi insiden dan MTTR |
 
 Pipeline dikelola dengan GitHub Actions.
+Catatan: perubahan dokumentasi tidak memicu pipeline.
