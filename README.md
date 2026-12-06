@@ -17,3 +17,4 @@ Artefak praktikum mata kuliah DevOps, Politeknik Negeri Batam.
 | sysreport.sh | Laporan kesehatan sistem (exit 0 sehat, 2 melewati ambang) |
 | healthwatch.sh | Pemantauan endpoint /health dengan deteksi insiden dan MTTR |
 
+Pipeline dikelola dengan GitHub Actions.
