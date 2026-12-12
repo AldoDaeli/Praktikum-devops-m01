@@ -52,11 +52,42 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: laporan-test-py${{ matrix.python-version }}
-          path: laporan-test.xml
+          path: |
+            laporan-test.xml
+            coverage.xml
+          retention-days: 7
+
+  integration:
+    needs: lint-test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout kode
+        uses: actions/checkout@v7
+
+      - name: Siapkan Python 3.11
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-dev.txt
+
+      # Redis uji dinyalakan dan dimatikan oleh ci.sh lewat compose.test.yaml
+      - name: Integration test dengan Redis
+        run: ./ci.sh integration
+
+      - name: Simpan laporan integration test
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: laporan-integrasi
+          path: laporan-integrasi.xml
           retention-days: 7
 
   image:
-    needs: lint-test
+    needs: [lint-test, integration]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -99,8 +130,8 @@ jobs:
           done
 
   ringkasan:
-    needs: [lint-test, image]
-    # tetap jalan walaupun lint-test atau image gagal
+    needs: [lint-test, integration, image]
+    # tetap jalan walaupun job sebelumnya gagal
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -109,12 +140,13 @@ jobs:
         continue-on-error: true
         uses: actions/download-artifact@v8
         with:
-          pattern: laporan-test-*
+          pattern: laporan-*
           path: laporan
 
       - name: Tulis ringkasan pada halaman run
         env:
           HASIL_TEST: ${{ needs.lint-test.result }}
+          HASIL_INTEGRASI: ${{ needs.integration.result }}
           HASIL_IMAGE: ${{ needs.image.result }}
         run: |
           {
@@ -125,11 +157,12 @@ jobs:
             echo "| Job | Hasil |"
             echo "|---|---|"
             echo "| lint-test | $HASIL_TEST |"
+            echo "| integration | $HASIL_INTEGRASI |"
             echo "| image | $HASIL_IMAGE |"
             echo ""
             python3 - laporan <<'PY'
           import glob, sys, xml.etree.ElementTree as ET
-          berkas = sorted(glob.glob(sys.argv[1] + "/*/*.xml"))
+          berkas = sorted(glob.glob(sys.argv[1] + "/*/laporan-*.xml"))
           if not berkas:
               print("_Tidak ada laporan test._")
           else:
@@ -142,6 +175,16 @@ jobs:
                   print(f"| {f.split('/')[-2]} | {s.get('tests')} | "
                         f"{s.get('failures')} | {s.get('errors')} | "
                         f"{s.get('skipped')} |")
+          cov = sorted(glob.glob(sys.argv[1] + "/*/coverage.xml"))
+          if cov:
+              print("\n| Coverage | Baris | Branch |")
+              print("|---|---:|---:|")
+              for f in cov:
+                  root = ET.parse(f).getroot()
+                  baris = float(root.get("line-rate")) * 100
+                  cabang = float(root.get("branch-rate")) * 100
+                  nama = f.split("/")[-2]
+                  print(f"| {nama} | {baris:.1f}% | {cabang:.1f}% |")
           PY
           } >> "$GITHUB_STEP_SUMMARY"
 

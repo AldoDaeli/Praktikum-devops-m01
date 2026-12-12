@@ -8,3 +8,7 @@ ringkasan-log.txt
 healthwatch.log
 .env
 laporan-test.xml
+htmlcov/
+.coverage
+coverage.xml
+laporan-integrasi.xml
